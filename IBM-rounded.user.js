@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         IBM ROUNDED 字体样式-修复Icon
 // @namespace    http://tampermonkey.net/
-// @version      0.7
+// @version      0.8
 // @description  全站 IBM ROUNDED 正文字体，兼容 Google Material Icons 与 Claude Anthropicons
 // @match        *://*/*
 // @grant        GM_addStyle
@@ -44,6 +44,8 @@
     const iconSelectors = [
         'i', 'svg', 'img', 'canvas',
         'mat-icon', 'md-icon', 'mdc-icon', 'ms-icon', 'g-icon', 'google-icon',
+        'gem-icon', 'gem-icon-button',
+        '[data-mat-icon-name]', '[data-mat-icon-namespace]',
         '[fonticon]', '[data-mat-icon-type="font"]', '.mat-ligature-font',
         '.google-symbols', '.lumi-symbols',
         // Material Symbols 也会出现在使用混淆 class 的普通 span 中。
@@ -71,6 +73,43 @@
         .flatMap(selector => [selector, `${selector} *`])
         .join(',\n            ');
 
+    // Gemini：正文字体和原生图标字体完全分离。
+    // mat-icon.lumi-symbols[fonticon] 可能由 ::before 渲染，
+    // 不能猜测字体名称或覆盖其连字、可变字体轴及伪元素。
+    if (location.hostname === 'gemini.google.com') {
+        const textFont = "'IBM ROUNDED 標準體', sans-serif";
+        const typographyTokens = ['display', 'headline', 'title', 'body', 'label']
+            .flatMap(kind => ['s', 'm', 'l'].map(size =>
+                `--gem-sys-typography-type-scale--${kind}-${size}-font-name: ${textFont} !important;`))
+            .join('\n            ');
+
+        GM_addStyle(`
+            :root, body, app-root {
+                ${typographyTokens}
+                --mat-menu-item-label-text-font: ${textFont} !important;
+                --mat-option-label-text-font: ${textFont} !important;
+                --mat-select-trigger-text-font: ${textFont} !important;
+                --mat-form-field-container-text-font: ${textFont} !important;
+                --mdc-text-button-label-text-font: ${textFont} !important;
+                --mdc-filled-button-label-text-font: ${textFont} !important;
+                --mdc-outlined-button-label-text-font: ${textFont} !important;
+            }
+
+            body { font-family: ${textFont} !important; }
+
+            :is(p, h1, h2, h3, h4, h5, h6, li, dt, dd, blockquote,
+                label, textarea, input, [contenteditable='true'],
+                button, select, option,
+                .markdown, .markdown span, .query-text, .conversation-title,
+                .message-content, .mat-mdc-menu-item-text, .mdc-button__label
+            ):not(:is(${exclusions}, [aria-hidden='true'], [aria-hidden='true'] *)) {
+                font-family: ${textFont} !important;
+            }
+        `);
+        console.log('IBM ROUNDED：Gemini 使用正文排版规则，原生图标不再强制覆盖。');
+        return;
+    }
+
     GM_addStyle(`
         /* 普通文字统一使用 IBM ROUNDED；图标和代码由原网站决定字体。 */
         *:not(:is(${exclusions})) {
@@ -90,15 +129,13 @@
         }
     `);
 
-    // Gemini 与 AI Studio 的图标可能由继承、属性或伪元素渲染。
+    // 保留 AI Studio 既有图标兼容规则；Gemini 已使用独立策略。
     // 对已知字体图标主动恢复字体栈与连字，不改变 SVG、普通按钮及正文。
-    if (['gemini.google.com', 'aistudio.google.com'].includes(location.hostname)) {
+    if (location.hostname === 'aistudio.google.com') {
         const iconFonts = [
             [
                 'mat-icon, ms-icon, [fonticon], [data-mat-icon-type="font"], .mat-ligature-font',
-                location.hostname === 'gemini.google.com'
-                    ? '"Google Symbols", "Luminous Symbols", "Material Symbols Outlined", "Material Icons"'
-                    : '"Material Symbols Outlined", "Google Symbols", "Luminous Symbols", "Material Icons"',
+                '"Material Symbols Outlined", "Google Symbols", "Luminous Symbols", "Material Icons"',
             ],
             ['.google-symbols, [fontset="google-symbols" i]', '"Google Symbols", "Luminous Symbols", "Material Symbols Outlined", "Material Icons"'],
             ['.lumi-symbols, [fontset="lumi-symbols" i]', '"Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Icons"'],
