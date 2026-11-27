@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         IBM ROUNDED 字体样式-修复Icon
 // @namespace    http://tampermonkey.net/
-// @version      0.6
+// @version      0.7
 // @description  全站 IBM ROUNDED 正文字体，兼容 Google Material Icons 与 Claude Anthropicons
 // @match        *://*/*
 // @grant        GM_addStyle
@@ -46,6 +46,9 @@
         'mat-icon', 'md-icon', 'mdc-icon', 'ms-icon', 'g-icon', 'google-icon',
         '[fonticon]', '[data-mat-icon-type="font"]', '.mat-ligature-font',
         '.google-symbols', '.lumi-symbols',
+        // Material Symbols 也会出现在使用混淆 class 的普通 span 中。
+        // FILL 与 GRAD 是图标字体轴；保留元素原本的字体与字形参数。
+        ':where([style*="font-variation-settings" i][style*="FILL"][style*="GRAD"])',
         'ion-icon', 'sl-icon', 'iconify-icon', 'vaadin-icon',
         '[role="img"]', '[data-icon]', '[data-lucide]',
         '[class*="icon" i]', '[id*="icon" i]',
