@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         IBM ROUNDED 字体样式-修复Icon
 // @namespace    http://tampermonkey.net/
-// @version      0.5
+// @version      0.6
 // @description  全站 IBM ROUNDED 正文字体，兼容 Google Material Icons 与 Claude Anthropicons
 // @match        *://*/*
 // @grant        GM_addStyle
@@ -43,7 +43,9 @@
     // 让网站原有的 Material Icons / Symbols、Font Awesome 等规则正常生效。
     const iconSelectors = [
         'i', 'svg', 'img', 'canvas',
-        'mat-icon', 'md-icon', 'mdc-icon', 'g-icon', 'google-icon',
+        'mat-icon', 'md-icon', 'mdc-icon', 'ms-icon', 'g-icon', 'google-icon',
+        '[fonticon]', '[data-mat-icon-type="font"]', '.mat-ligature-font',
+        '.google-symbols', '.lumi-symbols',
         'ion-icon', 'sl-icon', 'iconify-icon', 'vaadin-icon',
         '[role="img"]', '[data-icon]', '[data-lucide]',
         '[class*="icon" i]', '[id*="icon" i]',
@@ -84,6 +86,42 @@
                 "Liberation Mono", Menlo, monospace !important;
         }
     `);
+
+    // Gemini 与 AI Studio 的图标可能由继承、属性或伪元素渲染。
+    // 对已知字体图标主动恢复字体栈与连字，不改变 SVG、普通按钮及正文。
+    if (['gemini.google.com', 'aistudio.google.com'].includes(location.hostname)) {
+        const iconFonts = [
+            [
+                'mat-icon, ms-icon, [fonticon], [data-mat-icon-type="font"], .mat-ligature-font',
+                location.hostname === 'gemini.google.com'
+                    ? '"Google Symbols", "Luminous Symbols", "Material Symbols Outlined", "Material Icons"'
+                    : '"Material Symbols Outlined", "Google Symbols", "Luminous Symbols", "Material Icons"',
+            ],
+            ['.google-symbols, [fontset="google-symbols" i]', '"Google Symbols", "Luminous Symbols", "Material Symbols Outlined", "Material Icons"'],
+            ['.lumi-symbols, [fontset="lumi-symbols" i]', '"Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Icons"'],
+            ['.material-symbols-outlined', '"Material Symbols Outlined", "Google Symbols"'],
+            ['.material-symbols-rounded', '"Material Symbols Rounded", "Material Symbols Outlined"'],
+            ['.material-symbols-sharp', '"Material Symbols Sharp", "Material Symbols Outlined"'],
+            ['.material-icons', '"Material Icons", "Material Symbols Outlined"'],
+            ['.material-icons-outlined', '"Material Icons Outlined", "Material Symbols Outlined"'],
+            ['.material-icons-round', '"Material Icons Round", "Material Symbols Rounded"'],
+            ['.material-icons-sharp', '"Material Icons Sharp", "Material Symbols Sharp"'],
+            ['.material-icons-two-tone', '"Material Icons Two Tone", "Material Icons"'],
+        ];
+
+        GM_addStyle(iconFonts.map(([selectors, fonts]) => {
+            const target = `:is(${selectors}):not([data-mat-icon-type="svg"], [svgicon])`;
+            return `
+                ${target}, ${target}::before, ${target}::after {
+                    font-family: ${fonts} !important;
+                    font-feature-settings: "liga" 1 !important;
+                    font-variant-ligatures: common-ligatures !important;
+                    letter-spacing: normal !important;
+                    text-transform: none !important;
+                }
+            `;
+        }).join('\n'));
+    }
 
     console.log('IBM ROUNDED 字体样式已应用，图标保留网站原有字体。');
 })();
